@@ -23,22 +23,27 @@ from .svg import render
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate neofetch profile cards",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        description="Generate neofetch profile cards"
     )
     parser.add_argument(
         "-u",
         "--user",
-        default=None,
-        help="GitHub username",
+        help="GitHub username (default: $GITHUB_REPOSITORY_OWNER, "
+        f"else {DEFAULT_USER})",
     )
-    parser.add_argument("-t", "--token", default=None, help="GitHub token.")
+    parser.add_argument(
+        "-t",
+        "--token",
+        help="GitHub token (default: $GH_TOKEN, else $GITHUB_TOKEN, "
+        "else anonymous)",
+    )
     parser.add_argument(
         "-o",
         "--output-dir",
         type=Path,
-        default=Path.cwd(),
-        help="Directory to write neofetch-<theme>.svg into",
+        default=Path(),
+        help="Directory to write neofetch-<theme>.svg into "
+        "(default: current directory)",
     )
 
     content = parser.add_argument_group("content (API rows have no override)")
@@ -63,8 +68,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--icon",
         action="append",
         metavar="LABEL=GLYPH",
-        help="Set a field's Nerd Font icon, repeatable"
-        "literal glyph or a codepoint, e.g. --icon 'GPU=U+F108'",
+        help="Set a field's Nerd Font icon, repeatable. Takes a literal "
+        "glyph or a codepoint, e.g. --icon 'GPU=U+F108'",
     )
 
     layout = parser.add_argument_group("layout / selection")
@@ -88,19 +93,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--language-sort",
         choices=("size", "name"),
         default=DEFAULT_LANGUAGE_SORT,
-        help="Language ordering",
+        help="Language ordering (default: %(default)s)",
     )
     layout.add_argument(
-        "--programming-limit", type=int, default=DEFAULT_PROGRAMMING_LIMIT
+        "--programming-limit",
+        type=int,
+        default=DEFAULT_PROGRAMMING_LIMIT,
+        help="Programming languages listed (default: %(default)s)",
     )
     layout.add_argument(
-        "--markup-limit", type=int, default=DEFAULT_MARKUP_LIMIT
+        "--markup-limit",
+        type=int,
+        default=DEFAULT_MARKUP_LIMIT,
+        help="Markup languages listed (default: %(default)s)",
     )
     layout.add_argument(
         "--bar-top",
         type=int,
         default=DEFAULT_BAR_TOP,
-        help="Languages in the usage bar (0 hides it)",
+        help="Languages in the usage bar, 0 hides it (default: %(default)s)",
     )
     return parser
 
@@ -130,32 +141,29 @@ def _glyph(text: str) -> str:
     return text
 
 
-def _icons(args: argparse.Namespace) -> dict[str, str]:
-    icons = dict(ICONS)
-    for item in args.icon or []:
-        label, sep, glyph = item.partition("=")
+def _pairs(items: list[str] | None) -> list[tuple[str, str]]:
+    """Stripped LABEL=VALUE pairs in the order given; lines without = drop"""
+    pairs = []
+    for item in items or []:
+        label, sep, value = item.partition("=")
         if sep:
-            icons[label.strip()] = _glyph(glyph)
-    return icons
+            pairs.append((label.strip(), value.strip()))
+    return pairs
+
+
+def _icons(args: argparse.Namespace) -> dict[str, str]:
+    return ICONS | {label: _glyph(glyph) for label, glyph in _pairs(args.icon)}
 
 
 def _social_links(args: argparse.Namespace) -> tuple[tuple[str, str], ...]:
     """Provider/URL pairs, ordered as given, appended to the API's own"""
-    links: list[tuple[str, str]] = []
-    for item in args.social or []:
-        provider, sep, url = item.partition("=")
-        if sep and url.strip():
-            links.append((provider.strip().lower(), url.strip()))
-    return tuple(links)
+    return tuple(
+        (provider.lower(), url) for provider, url in _pairs(args.social) if url
+    )
 
 
 def _jokes(args: argparse.Namespace) -> dict[str, str]:
-    jokes: dict[str, str] = {}
-    for item in args.system or []:
-        label, sep, value = item.partition("=")
-        if sep:
-            jokes[label.strip()] = value.strip()
-    return jokes
+    return dict(_pairs(args.system))
 
 
 def _run(argv: list[str] | None) -> int:

@@ -22,6 +22,7 @@ class Theme:
     px_floor: float  # avatar pixel lightness clamp
     px_ceil: float
     sat: float  # saturation multiplier
+    blocks: tuple[tuple[str, ...], tuple[str, ...]]  # ANSI normal, bright
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,7 @@ class Profile:
 
 @dataclass(frozen=True)
 class Settings:
-    """User-tunable content and parameters."""
+    """User-tunable content and parameters"""
 
     manual: dict[str, str]
     jokes: dict[str, str]

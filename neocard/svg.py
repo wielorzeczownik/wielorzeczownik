@@ -10,12 +10,14 @@ from typing import TYPE_CHECKING
 import svgwrite
 from fontTools import subset
 from fontTools.ttLib import TTFont
-from svgwrite.animate import Animate
 from svgwrite.text import TSpan
 
-from .avatar import Grid, build_pixels, encode_portrait
+from .avatar import build_portrait
 from .constants import (
+    BAR_CELLS,
     CANVAS_WIDTH,
+    CARD_RADIUS,
+    COLUMN_X,
     FONT_SIZE,
     LINE_HEIGHT,
     PIXEL_COLS,
@@ -33,7 +35,12 @@ PORTRAIT_TOP = 16
 PORTRAIT_BOTTOM_GAP = LINE_HEIGHT + 12  # clearance above the terminal line
 FOOTER_GAP = 2 * LINE_HEIGHT
 BOTTOM_MARGIN = 20
-RULE_CELLS = 103
+FOOTER_X = 15
+CELL_WIDTH = FONT_SIZE * 0.6  # JetBrains Mono advance is 600/1000 em
+# Windows' default caret blink: 530 ms on, 530 ms off
+CURSOR_BLINK = "1.06s"
+# the footer rule ends where the info column's bar ends
+RULE_CELLS = round((COLUMN_X - FOOTER_X) / CELL_WIDTH) + BAR_CELLS
 
 LORE_PID = """<!--
      $ ps -p 0
@@ -56,7 +63,8 @@ def _source_font() -> bytes:
 @lru_cache(maxsize=8)
 def _font_face(charset: str) -> str:
     """Embed JetBrains Mono Nerd Font, subset to charset, as a base64 face"""
-    font = TTFont(io.BytesIO(_source_font()))
+    # a fresh timestamp would make every daily card differ byte-for-byte
+    font = TTFont(io.BytesIO(_source_font()), recalcTimestamp=False)
     options = subset.Options(
         desubroutinize=True,
         hinting=False,
@@ -97,31 +105,23 @@ def _stylesheet(theme: Theme, charset: str) -> str:
         f".cc{{fill:{theme.cc};}}text,tspan{{white-space:pre;}}"
         # the portrait is upscaled 7x and must not be smoothed
         "image{image-rendering:pixelated;image-rendering:crisp-edges;}"
+        f".cursor{{animation:blink {CURSOR_BLINK} steps(1,end) infinite;}}"
+        "@keyframes blink{50%{fill-opacity:0;}}"
+        "@media (prefers-reduced-motion:reduce){.cursor{animation:none;}}"
     )
 
 
-def _portrait(dwg: Drawing, grid: Grid, top: int) -> object:
-    """Embed the pixel grid as a single upscaled image"""
-    encoded = base64.b64encode(encode_portrait(grid)).decode("ascii")
+def _portrait(
+    dwg: Drawing, profile: Profile, theme: Theme, top: int, rows: int
+) -> object:
+    """Embed the pixel-art avatar as a single upscaled image"""
+    webp = build_portrait(profile.avatar, theme, PIXEL_COLS, rows)
+    encoded = base64.b64encode(webp).decode("ascii")
     return dwg.image(
         f"data:image/webp;base64,{encoded}",
         insert=(PIXEL_X, top),
-        size=(len(grid[0]) * PIXEL_SIZE, len(grid) * PIXEL_SIZE),
+        size=(PIXEL_COLS * PIXEL_SIZE, rows * PIXEL_SIZE),
     )
-
-
-def _blinking_cursor() -> TSpan:
-    cursor = TSpan("█", class_="key")
-    cursor.add(
-        Animate(
-            attributeName="fill-opacity",
-            values="1;1;0;0",
-            keyTimes="0;0.5;0.5;1",
-            dur="1.06s",
-            repeatCount="indefinite",
-        )
-    )
-    return cursor
 
 
 def _footer(
@@ -129,16 +129,18 @@ def _footer(
 ) -> list[object]:
     """A full-width terminal prompt line with a blinking cursor"""
     rule = dwg.text(
-        "─" * RULE_CELLS, insert=(15, footer_y - LINE_HEIGHT), fill=theme.cc
+        "─" * RULE_CELLS,
+        insert=(FOOTER_X, footer_y - LINE_HEIGHT),
+        fill=theme.cc,
     )
-    prompt = dwg.text("", insert=(15, footer_y), fill=theme.fg)
+    prompt = dwg.text("", insert=(FOOTER_X, footer_y), fill=theme.fg)
     for child in (
         TSpan("visitor@", class_="cc"),
         TSpan(profile.user, class_="key"),
         TSpan(":", class_="cc"),
         TSpan("~", class_="value"),
         TSpan("$ ", class_="cc"),
-        _blinking_cursor(),
+        TSpan("█", class_="key cursor"),
     ):
         prompt.add(child)
     return [rule, prompt]
@@ -152,7 +154,6 @@ def render(profile: Profile, theme: Theme, settings: Settings) -> str:
 
     portrait_bottom = footer_y - PORTRAIT_BOTTOM_GAP
     rows = (portrait_bottom - PORTRAIT_TOP) // PIXEL_SIZE
-    grid = build_pixels(profile.avatar, theme, PIXEL_COLS, rows)
 
     dwg = svgwrite.Drawing(size=(f"{CANVAS_WIDTH}px", f"{height}px"))
     dwg["font-family"] = FONT_STACK
@@ -161,10 +162,13 @@ def render(profile: Profile, theme: Theme, settings: Settings) -> str:
     dwg.defs.add(dwg.style(_stylesheet(theme, _charset(panel, *footer))))
     dwg.add(
         dwg.rect(
-            (0, 0), (f"{CANVAS_WIDTH}px", f"{height}px"), fill=theme.bg, rx=15
+            (0, 0),
+            (f"{CANVAS_WIDTH}px", f"{height}px"),
+            fill=theme.bg,
+            rx=CARD_RADIUS,
         )
     )
-    dwg.add(_portrait(dwg, grid, PORTRAIT_TOP))
+    dwg.add(_portrait(dwg, profile, theme, PORTRAIT_TOP, rows))
     dwg.add(panel)
     for element in footer:
         dwg.add(element)

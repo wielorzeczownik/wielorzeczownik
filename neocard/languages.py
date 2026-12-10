@@ -61,7 +61,7 @@ def usage_segments(
     total = sum(lang_bytes.values())
     if total == 0 or cells <= 0 or top <= 0:
         return []
-    head = sorted(lang_bytes.items(), key=lambda kv: -kv[1])[:top]
+    head = _by_size(lang_bytes)[:top]
     other = total - sum(v for _, v in head)
     if sort == "name":
         head = sorted(head, key=lambda kv: kv[0].lower())

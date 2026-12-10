@@ -7,6 +7,8 @@ CANVAS_WIDTH = 1080
 LINE_HEIGHT = 20
 FONT_SIZE = 16
 COLUMN_X = 380  # left edge of the info column
+TEXT_TOP = 30  # baseline of the first info line
+CARD_RADIUS = 15  # corner rounding of the card background
 LEADER = 30  # character column where values line up
 BAR_CELLS = 66  # language-usage bar width, spans the info column
 LEGEND_LANGS = 3  # languages named under the bar before Other takes over
@@ -16,6 +18,7 @@ PIXEL_COLS = 48  # avatar width in cells
 PIXEL_SIZE = 7  # px per cell
 PIXEL_X = 16  # left offset of the portrait
 PORTRAIT_COLORS = 256  # palette the portrait is snapped to before encoding
+PORTRAIT_SATURATION = 1.4  # avatar saturation boost before the downscale
 
 # GitHub Linguist language colors
 LANG_COLORS: dict[str, str] = {
@@ -96,8 +99,8 @@ SOCIAL_FALLBACK_ICON = ""  # link
 # Social entries per row before the bar wraps
 SOCIALS_PER_ROW = 3
 
-# neofetch ANSI color blocks
-BLOCKS_NORMAL = (
+# neofetch ANSI color blocks, GitHub's terminal palettes
+_BLOCKS_DARK = (
     "#484f58",
     "#ff7b72",
     "#3fb950",
@@ -107,7 +110,7 @@ BLOCKS_NORMAL = (
     "#39c5cf",
     "#b1bac4",
 )
-BLOCKS_BRIGHT = (
+_BLOCKS_DARK_BRIGHT = (
     "#6e7681",
     "#ffa198",
     "#56d364",
@@ -117,13 +120,33 @@ BLOCKS_BRIGHT = (
     "#56d4dd",
     "#f0f6fc",
 )
+_BLOCKS_LIGHT = (
+    "#24292f",
+    "#cf222e",
+    "#116329",
+    "#4d2d00",
+    "#0969da",
+    "#8250df",
+    "#1b7c83",
+    "#6e7781",
+)
+_BLOCKS_LIGHT_BRIGHT = (
+    "#57606a",
+    "#a40e26",
+    "#1a7f37",
+    "#633c01",
+    "#218bff",
+    "#a475f9",
+    "#3192aa",
+    "#8c959f",
+)
 
 # Themes
 DARK = Theme(
     name="dark",
     bg="#161b22",
     fg="#c9d1d9",
-    cc="#6e7681",
+    cc="#7d8590",
     key="#ffa657",
     value="#a5d6ff",
     v_floor=0.35,
@@ -131,12 +154,13 @@ DARK = Theme(
     px_floor=0.10,
     px_ceil=1.0,
     sat=1.35,
+    blocks=(_BLOCKS_DARK, _BLOCKS_DARK_BRIGHT),
 )
 LIGHT = Theme(
     name="light",
     bg="#f6f8fa",
     fg="#1f2328",
-    cc="#8c959f",
+    cc="#656d76",
     key="#bc4c00",
     value="#0550ae",
     v_floor=0.0,
@@ -144,5 +168,6 @@ LIGHT = Theme(
     px_floor=0.0,
     px_ceil=0.85,
     sat=1.35,
+    blocks=(_BLOCKS_LIGHT, _BLOCKS_LIGHT_BRIGHT),
 )
 THEMES: tuple[Theme, ...] = (DARK, LIGHT)
