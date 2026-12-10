@@ -5,8 +5,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from neocard.colors import clamp_lightness, hex_to_rgb, language_color
-from neocard.constants import DARK, LIGHT
+from neocard.colors import (
+    MIN_CONTRAST,
+    clamp_lightness,
+    contrast,
+    hex_to_rgb,
+    language_color,
+)
+from neocard.constants import DARK, LANG_COLORS, LIGHT
 
 if TYPE_CHECKING:
     from neocard.models import Theme
@@ -62,3 +68,12 @@ def test_language_color_falls_back_for_an_unknown_language(
     assert unknown == language_color("Другой", theme)
     assert unknown.startswith("#")
     assert len(unknown) == 7
+
+
+@pytest.mark.parametrize("name", [*LANG_COLORS, "Not A Real Language"])
+@pytest.mark.parametrize("theme", THEMES)
+def test_language_color_reads_on_the_background(
+    name: str, theme: Theme
+) -> None:
+    """Navy Lua or purple CSS once vanished on the dark card"""
+    assert contrast(language_color(name, theme), theme.bg) >= MIN_CONTRAST

@@ -26,7 +26,7 @@ def _warn(what: str, error: GithubException) -> None:
 
 
 def resolve_token(explicit: str | None, env: Mapping[str, str]) -> str | None:
-    """First non-empty of --token, GH_TOKEN, GITHUB_TOKEN, else anonymous."""
+    """First non-empty of --token, GH_TOKEN, GITHUB_TOKEN, else anonymous"""
     for candidate in (explicit, *(env.get(name) for name in _TOKEN_VARS)):
         if candidate:
             return candidate
@@ -82,7 +82,7 @@ class GitHubClient:
         )
 
     def fetch_profile(self) -> Profile:
-        """Gather everything the card needs from the GitHub API."""
+        """Gather everything the card needs from the GitHub API"""
         user = self.gh.get_user(self.user)
         repos = [repo for repo in user.get_repos() if not repo.fork]
         lang_bytes: dict[str, int] = {}

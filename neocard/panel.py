@@ -7,8 +7,6 @@ from svgwrite.text import Text, TSpan
 from .colors import language_color
 from .constants import (
     BAR_CELLS,
-    BLOCKS_BRIGHT,
-    BLOCKS_NORMAL,
     COLUMN_X,
     LEADER,
     LEGEND_LANGS,
@@ -16,6 +14,7 @@ from .constants import (
     SOCIAL_FALLBACK_ICON,
     SOCIAL_ICONS,
     SOCIALS_PER_ROW,
+    TEXT_TOP,
 )
 from .languages import OTHER, Segment, split_languages, usage_segments
 from .time_utils import account_age
@@ -51,6 +50,8 @@ _STATS: dict[str, tuple[str, Callable[[Profile], int]]] = {
     "issues": ("Issues", lambda p: p.issues),
 }
 STATS_PER_ROW = 4
+# Closes every heading rule
+RULE_TAIL = "-—-"
 
 Children = list[TSpan]
 
@@ -78,7 +79,7 @@ def _icon(name: str, icons: dict[str, str]) -> Children:
 
 
 def _icon_pad(name: str, icons: dict[str, str]) -> int:
-    return 2 if icons.get(name) else 0
+    return 2 if icons.get(name) else 0  # glyph + space
 
 
 def _dotted_key(key: str) -> Children:
@@ -92,13 +93,16 @@ def _dotted_key(key: str) -> Children:
 
 
 def _kv(key: str, value: Children, icons: dict[str, str]) -> Children:
-    count = max(LEADER - 3 - _icon_pad(key, icons) - len(key), 1)
+    # LEADER also counts the colon and the spaces either side of the dots
+    count = max(LEADER - len(":  ") - _icon_pad(key, icons) - len(key), 1)
     leader = _cc(f" {'.' * count} ")
     return [*_icon(key, icons), *_dotted_key(key), TSpan(":"), leader, *value]
 
 
-def _section(title: str) -> Children:
-    dashes = "—" * (56 - len(title)) + "-—-"
+def _rule(title: str) -> Children:
+    """A heading whose rule ends where the usage bar ends"""
+    fill = BAR_CELLS - len(title) - len(" ") - len(RULE_TAIL)
+    dashes = "—" * max(fill, 0) + RULE_TAIL
     return [TSpan(title), _cc(f" {dashes}")]
 
 
@@ -177,11 +181,6 @@ def _socials(profile: Profile, settings: Settings) -> list[Children]:
     ]
 
 
-def _title(profile: Profile) -> Children:
-    dashes = "-" + "—" * 39 + "-—-"
-    return [TSpan(f"{profile.user}@github"), _cc(f" {dashes}")]
-
-
 def _identity(profile: Profile, settings: Settings) -> list[Children]:
     lines: list[Children] = []
     for name in settings.fields:
@@ -239,7 +238,7 @@ def _language_section(
         rows.append(_legend(segments, theme))
     if not rows:
         return []
-    return [_section("Languages"), *rows]
+    return [_rule("Languages"), *rows]
 
 
 def _hobbies(settings: Settings) -> list[Children]:
@@ -250,14 +249,14 @@ def _hobbies(settings: Settings) -> list[Children]:
     ]
     if not rows:
         return []
-    return [_section("Hobbies"), *rows]
+    return [_rule("Hobbies"), *rows]
 
 
 def _system(settings: Settings) -> list[Children]:
     if not settings.jokes:
         return []
     return [
-        _section("System"),
+        _rule("System"),
         *(
             _kv(label, [_val(value)], settings.icons)
             for label, value in settings.jokes.items()
@@ -274,7 +273,7 @@ def _stats_section(profile: Profile, settings: Settings) -> list[Children]:
     if not pairs:
         return []
     return [
-        _section("GitHub Stats"),
+        _rule("GitHub Stats"),
         *(
             _stats(pairs[start : start + STATS_PER_ROW], settings.icons)
             for start in range(0, len(pairs), STATS_PER_ROW)
@@ -282,44 +281,35 @@ def _stats_section(profile: Profile, settings: Settings) -> list[Children]:
     ]
 
 
-def _blocks() -> list[Children]:
-    return [
-        [_colored("███", color) for color in BLOCKS_NORMAL],
-        [_colored("███", color) for color in BLOCKS_BRIGHT],
-    ]
+def _blocks(theme: Theme) -> list[Children]:
+    return [[_colored("███", color) for color in row] for row in theme.blocks]
 
 
-def _build_section(
-    name: str, profile: Profile, theme: Theme, settings: Settings
-) -> list[Children]:
-    if name == "identity":
-        return _identity(profile, settings)
-    if name == "languages":
-        return _language_section(profile, theme, settings)
-    if name == "hobbies":
-        return _hobbies(settings)
-    if name == "system":
-        return _system(settings)
-    if name == "stats":
-        return _stats_section(profile, settings)
-    return []
+_SECTIONS: dict[str, Callable[[Profile, Theme, Settings], list[Children]]] = {
+    "identity": lambda p, _t, s: _identity(p, s),
+    "system": lambda _p, _t, s: _system(s),
+    "languages": _language_section,
+    "hobbies": lambda _p, _t, s: _hobbies(s),
+    "stats": lambda p, _t, s: _stats_section(p, s),
+}
 
 
 def build_panel(
     profile: Profile, theme: Theme, settings: Settings
 ) -> tuple[Text, int]:
     """Build the right-hand info column"""
-    lines: list[Children] = [_title(profile)]
+    lines: list[Children] = [_rule(f"{profile.user}@github")]
     for name in settings.sections:
-        section = _build_section(name, profile, theme, settings)
+        build = _SECTIONS.get(name)
+        section = build(profile, theme, settings) if build else []
         if section:
             lines.append([])  # blank spacer before each populated section
             lines += section
     lines.append([])
-    lines += _blocks()
+    lines += _blocks(theme)
 
-    text = Text("", insert=(COLUMN_X, 30), fill=theme.fg)
-    y = 30
+    text = Text("", insert=(COLUMN_X, TEXT_TOP), fill=theme.fg)
+    y = TEXT_TOP
     for children in lines:
         row = TSpan("", x=[COLUMN_X], y=[y])
         for child in children:
