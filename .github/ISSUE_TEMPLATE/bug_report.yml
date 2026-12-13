@@ -1,6 +1,7 @@
 name: Bug report
 description: The card is generated incorrectly, or not at all
 labels: [bug]
+assignees: [wielorzeczownik]
 body:
   - type: markdown
     attributes:
