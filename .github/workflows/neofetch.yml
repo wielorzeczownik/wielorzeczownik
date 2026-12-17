@@ -56,7 +56,7 @@ jobs:
         run: |
           mkdir -p dist
           uv run --locked --no-dev python -m neocard --output-dir dist \
-            --user "${{ github.repository_owner }}" \
+            --user "${GITHUB_REPOSITORY_OWNER}" \
             --sections identity,system,languages,hobbies,stats \
             --fields uptime,host,kernel,website,socials \
             --stats repos,stars,followers,following,commits,prs,issues \
