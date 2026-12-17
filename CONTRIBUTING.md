@@ -24,7 +24,7 @@ uv run ruff format --check .
 uv run ruff check .
 uv run mypy neocard tests
 uv run pytest
-actionlint
+jactionlint
 markdownlint-cli2 "**/*.md"
 npx prettier --check .
 ```
