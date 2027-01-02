@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE.md", "neocard/assets/OFL.txt"]
 dependencies = [
-  "Pillow==13.0.0",
+  "Pillow==13.1.0",
   "svgwrite==1.4.3",
   "PyGithub==2.11.0",
   "python-dateutil==4.0.0",
